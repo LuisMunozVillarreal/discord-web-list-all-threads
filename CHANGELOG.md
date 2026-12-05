@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.3.2
+
+Renamed the extension to Discord Web List All Threads for its standalone release. Thread detection and companion permissions are unchanged.
+
+## 0.3.1
+
+Fix a false `Unknown` when Discord temporarily hides the thread list from accessibility tools while a row menu is open. After dismissal, the reader verifies the original title node and text before counting the row.
+
+## 0.3.0
+
+Read button cards in the native Threads popover. The reader inspects each card’s context menu for open or closed status without choosing an action. It shows confirmed titles without inventing links, preserves repeated titles, and reports partial coverage when scanning a virtualized list.
+
+## 0.2.0
+
+Added a bot-free current-channel reader. It opens Discord’s Threads control on request and reports a partial list only when open status and a destination are both explicit. The server-wide companion list remains a separate action.
+
+## 0.1.0
+
+First unpacked Chrome release. Browse the current server’s open threads by parent channel using a session-only pairing bearer for the local companion.
