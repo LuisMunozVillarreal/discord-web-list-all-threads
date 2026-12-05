@@ -1,0 +1,33 @@
+{
+  "manifest_version": 3,
+  "name": "Discord Web List All Threads",
+  "version": "0.3.2",
+  "description": "Read confirmed open-thread titles in the current Discord channel, or use an optional companion for the server list.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "options_page": "pair.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "https://discord.com/*"
+      ],
+      "js": [
+        "menu-scan.js",
+        "native.js",
+        "panel.js"
+      ]
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:8766"
+  }
+}
