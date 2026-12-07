@@ -23,7 +23,7 @@ async function browser(t, enabled) {
 
 async function pairPage(ctx) {
   const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', {timeout: 5000});
-  assert.equal(await worker.evaluate(() => chrome.runtime.getManifest().version), '0.3.3');
+  assert.equal(await worker.evaluate(() => chrome.runtime.getManifest().version), '0.3.4');
   const page = await ctx.newPage();
   await page.goto(new URL('pair.html', worker.url()).href);
   return page;
@@ -193,9 +193,9 @@ test('a portaled menu masks its card until Escape; only the same restored title 
   assert.equal(await page.getByRole('menu').count(), 0);
 });
 
-test('scan starts at the top, re-queries recycled cards and stops on a viewport budget', async t => {
+test('scan starts at the top and reaches the end of a growing recycled list beyond the old budget', async t => {
   const {page, panel, read} = await observed(t, Array(5).fill(card('placeholder','')).join(''));
-  await page.addStyleTag({content: `.scroller{height:180px;overflow-y:auto}.content{height:4800px;position:relative}
+  await page.addStyleTag({content: `.scroller{height:180px;overflow-y:auto}.content{height:2400px;position:relative}
     .content [role=button]{position:absolute;width:100%;height:60px}.content h2{margin:0}`});
   await page.evaluate(() => {
     window.labels = Array(5).fill(['Close Thread']);
@@ -203,31 +203,38 @@ test('scan starts at the top, re-queries recycled cards and stops on a viewport 
       const scroller = document.querySelector('.scroller');
       if (!scroller) return;
       mount.disconnect();
+      let count = 40, scheduled = false;
       function render() {
         const first = Math.floor(scroller.scrollTop/60);
         [...scroller.querySelectorAll('[role="button"]')].forEach((row, i) => {
+          row.hidden = first+i >= count;
           row.style.top = (first+i)*60+'px'; row.querySelector('span').textContent = 'Card '+(first+i);
         });
       }
+      scroller.addEventListener('scroll', () => {
+        if (scheduled || scroller.scrollTop + scroller.clientHeight < 2400) return;
+        scheduled = true;
+        setTimeout(() => { count += 4; scroller.firstElementChild.style.height = count*60+'px'; render(); }, 350);
+      });
       scroller.scrollTop = 120; render(); scroller.onscroll = render;
     });
     mount.observe(document.body, {childList:true});
   });
   await read.click();
-  await panel.getByText(/^Partial:/).waitFor();
+  await panel.getByText(/^Partial:/).waitFor({timeout:15000});
   const titles = await panel.getByText(/^Card \d+$/).allTextContents();
   assert.equal(titles[0], 'Card 0');
-  assert.ok(titles.length > 5 && titles.length < 80, 'inspect additional windows without claiming complete coverage');
+  assert.equal(titles.length, 44, 'include the final lazy page beyond both old limits');
   assert.deepEqual(titles, titles.map((_,i) => 'Card '+i));
-  assert.deepEqual(await page.evaluate(() => [document.querySelector('.scroller').scrollTop, scrollY, selected]), [120,0,[]]);
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('.scroller').scrollTop, scrollY, selected]), [(44-3)*60,0,[]]);
 });
 
-async function measuredList(t, replaceTitles) {
+async function measuredList(t, replaceTitles, keepHeight = false) {
   const {page, panel, read} = await observed(t, '<div class="spacer" style="height:8px"></div>' +
     Array.from({length: 16}, (_, i) => card('Row '+i, '')).join(''));
   await page.addStyleTag({content: `.scroller{height:270px;overflow:auto;overflow-anchor:none}
     .content [role=button]{height:48px}.content h2{margin:0}`});
-  await page.evaluate(replaceTitles => {
+  await page.evaluate(([replaceTitles, keepHeight]) => {
     window.labels = Array(16).fill(['Close Thread']);
     // Model a virtualizer measuring a leading spacer and compensating the offset
     // after the first programmatic scroll. The overlapping rows stay on screen.
@@ -235,10 +242,11 @@ async function measuredList(t, replaceTitles) {
       const s = e.target;
       if (!s.matches?.('.scroller') || !s.scrollTop || !s.querySelector('.spacer')) return;
       s.querySelector('.spacer').remove();
+      if (keepHeight) s.firstElementChild.style.paddingBottom = '8px';
       s.scrollTop -= 8;
       if (replaceTitles) for (const title of s.querySelectorAll('h2 > span')) title.replaceWith(title.cloneNode(true));
     }, true);
-  }, replaceTitles);
+  }, [replaceTitles, keepHeight]);
   await read.click();
   await panel.getByText(/^Partial:/).waitFor();
   return {page, panel};
@@ -247,8 +255,13 @@ async function measuredList(t, replaceTitles) {
 test('a measured height correction above the overlapping rows preserves the scan frontier', async t => {
   const {page, panel} = await measuredList(t, false);
   assert.deepEqual(await panel.getByText(/^Row \d+$/).allTextContents(), Array.from({length:16}, (_, i) => 'Row '+i));
-  await panel.getByText(/Stopped at rendered boundary; this is not a channel total/).waitFor();
-  assert.deepEqual(await page.evaluate(() => [document.querySelector('.scroller').scrollTop, selected]), [0, []]);
+  await panel.getByText(/Paused at the rendered bottom; end not verified/).waitFor();
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('.scroller').scrollTop, selected]), [16*48-270, []]);
+});
+
+test('redistributing measured height across the overlap can leave total height unchanged', async t => {
+  const {panel} = await measuredList(t, false, true);
+  assert.deepEqual(await panel.getByText(/^Row \d+$/).allTextContents(), Array.from({length:16}, (_,i) => 'Row '+i));
 });
 
 test('a matching scroll correction with replaced overlap titles still stops', async t => {
@@ -271,6 +284,27 @@ test('a competing context menu cannot confirm the pending card or be dismissed',
   assert.equal(await panel.getByText('Wrong owner', {exact:true}).count(),0);
   await page.getByRole('menu').waitFor();
   assert.deepEqual(await page.evaluate(() => selected),[]);
+});
+
+test('Continue reads a late page from the bottom checkpoint without probing earlier rows again', async t => {
+  const {page, panel, read} = await observed(t, Array.from({length:12}, (_,i) => card('R'+i,'')).join(''));
+  await page.addStyleTag({content: `.scroller{height:180px;overflow:auto}.content [role=button]{height:60px}.content h2{margin:0}`});
+  await page.evaluate(() => window.labels = Array(14).fill(['Close Thread']));
+  await read.click();
+  const more = panel.getByRole('button',{name:'Continue scan'});
+  await more.waitFor();
+  assert.equal(await panel.getByText(/^R\d+$/).count(),12);
+  await page.locator('.content').evaluate((el, html) => el.insertAdjacentHTML('beforeend', html), card('R12','')+card('R13',''));
+  // Native popovers dismiss on outside mouse input. A continuation is our
+  // control, not an instruction to dismiss the exact list it must resume.
+  await page.evaluate(() => {
+    for (const type of ['mousedown', 'click']) document.addEventListener(type, e => {
+      const d = document.querySelector('[role="dialog"]'); if (d && !d.contains(e.target)) d.remove();
+    }, true);
+  });
+  await more.click();
+  await panel.getByText('R13',{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(() => [probed, selected]), [Array.from({length:14}, (_,i) => 'R'+i), []]);
 });
 
 test('an undismissable row menu keeps its confirmed title and stops before the next card', async t => {

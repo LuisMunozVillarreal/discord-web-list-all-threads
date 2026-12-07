@@ -85,13 +85,18 @@
     serverMode = false;
     nativeRead?.abort();
     nativeRead = new AbortController();
-    nativeThreads.read((status, rows = []) => {
+    nativeThreads.read((status, rows = [], action) => {
       results.replaceChildren(element('p', status), ...rows.map(row => {
         if (!row.href) return element('div', row.name);
         const link = element('a', row.name);
         link.href = row.href;
         return link;
       }));
+      if (action) {
+        const button = element('button', action.label);
+        results.prepend(button);
+        return button;
+      }
     }, nativeRead.signal);
   });
   refresh.addEventListener('click', () => {
