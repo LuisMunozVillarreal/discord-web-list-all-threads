@@ -1,0 +1,17 @@
+#channels .dwlat-thread {
+  display: block;
+  margin-inline: 2.5rem .5rem;
+  padding: .2rem .4rem;
+  border-radius: .25rem;
+  color: var(--channels-default, inherit);
+  font: inherit;
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#channels .dwlat-thread:is(:hover, :focus-visible) {
+  color: var(--interactive-text-hover, inherit);
+  background: var(--background-mod-subtle, transparent);
+  text-decoration: underline;
+}

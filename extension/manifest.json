@@ -1,33 +1,21 @@
 {
   "manifest_version": 3,
   "name": "Discord Web List All Threads",
-  "version": "0.3.4",
-  "description": "Read confirmed open-thread titles in the current Discord channel, or use an optional companion for the server list.",
+  "version": "0.4.1",
+  "description": "Show missing, loaded open threads under their parent channel in the Discord Web sidebar.",
   "minimum_chrome_version": "116",
-  "permissions": [
-    "storage"
-  ],
-  "host_permissions": [
-    "http://127.0.0.1/*"
-  ],
-  "background": {
-    "service_worker": "worker.js",
-    "type": "module"
-  },
-  "options_page": "pair.html",
   "content_scripts": [
     {
       "matches": [
         "https://discord.com/*"
       ],
+      "world": "MAIN",
       "js": [
-        "menu-scan.js",
-        "native.js",
-        "panel.js"
+        "sidebar.js"
+      ],
+      "css": [
+        "sidebar.css"
       ]
     }
-  ],
-  "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src http://127.0.0.1:8766"
-  }
+  ]
 }

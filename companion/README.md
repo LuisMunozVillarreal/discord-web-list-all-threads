@@ -2,11 +2,13 @@
 
 This service lists active (unarchived) threads for one Discord server and one viewer. It uses only Python's standard library. It makes HTTPS GET requests with an existing bot token; it never fetches messages, joins threads, or changes Discord state.
 
-## Pair and run
+The inline sidebar extension does not call this service. These instructions are for standalone API clients only.
+
+## Configure and run
 
 1. On the same machine as the client, use a trusted local account with Python 3.10 or newer. The existing bot and the intended viewer must already belong to the server. Both need **View Channel** and **Read Message History** on each parent to be listed. For a private thread, both must already be members of that thread. Do not grant Administrator, Manage Threads, or write permissions for this service.
 2. Enable Developer Mode in Discord and copy the server ID and the **intended viewer's user ID**, not a channel ID, display name, or bot ID. Set `DISCORD_GUILD_ID` and `DISCORD_VIEWER_ID` to those decimal strings in the server process's environment. Supply the existing raw bot credential as `DISCORD_BOT_TOKEN` from your local secret store, without a `Bot ` prefix. Never use a Discord user token.
-3. In a private terminal, generate a separate bearer with `python3 -c 'import secrets; print(secrets.token_hex(32))'`. Store the 64 lowercase hex characters in your secret store. Inject them into the companion as `THREADS_PAIRING_TOKEN` and enter **only this pairing token** in the extension's pairing form. Do not put tokens in source, shell history, URLs, or chat. A bearer holder acts as the configured viewer regardless of the Discord account currently open in the browser. Generate a new bearer and restart when changing the viewer or guild, or to revoke a pairing.
+3. In a private terminal, generate a separate bearer with `python3 -c 'import secrets; print(secrets.token_hex(32))'`. Store the 64 lowercase hex characters in your secret store. Inject them into the companion as `THREADS_PAIRING_TOKEN` and configure the standalone API client with **only this pairing token**. Do not put tokens in source, shell history, URLs, or chat. A bearer holder acts as the configured viewer regardless of the Discord account currently open in the browser. Generate a new bearer and restart when changing the viewer or guild, or to revoke a pairing.
 4. From `companion/`, run `python3 server.py` in the foreground. Stop with Ctrl+C. It binds only `127.0.0.1:8766`; do not proxy or forward this port. If the port is occupied, identify the existing listener rather than pairing with it.
 
 ## Request and response
