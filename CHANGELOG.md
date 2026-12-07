@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4
+
+Read beyond the former row, time and viewport limits. Report open, closed and unverified observations, distinct open titles, elapsed time and why traversal stopped.
+
 ## 0.3.3
 
 Continue a bounded channel scan when the virtualized list adjusts its height and scroll offset together and the same overlapping row confirms the movement. Unexplained movement still stops the read.
