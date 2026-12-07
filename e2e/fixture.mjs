@@ -23,7 +23,7 @@ async function browser(t, enabled) {
 
 async function pairPage(ctx) {
   const worker = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker', {timeout: 5000});
-  assert.equal(await worker.evaluate(() => chrome.runtime.getManifest().version), '0.3.2');
+  assert.equal(await worker.evaluate(() => chrome.runtime.getManifest().version), '0.3.3');
   const page = await ctx.newPage();
   await page.goto(new URL('pair.html', worker.url()).href);
   return page;
@@ -220,6 +220,42 @@ test('scan starts at the top, re-queries recycled cards and stops on a viewport 
   assert.ok(titles.length > 5 && titles.length < 80, 'inspect additional windows without claiming complete coverage');
   assert.deepEqual(titles, titles.map((_,i) => 'Card '+i));
   assert.deepEqual(await page.evaluate(() => [document.querySelector('.scroller').scrollTop, scrollY, selected]), [120,0,[]]);
+});
+
+async function measuredList(t, replaceTitles) {
+  const {page, panel, read} = await observed(t, '<div class="spacer" style="height:8px"></div>' +
+    Array.from({length: 16}, (_, i) => card('Row '+i, '')).join(''));
+  await page.addStyleTag({content: `.scroller{height:270px;overflow:auto;overflow-anchor:none}
+    .content [role=button]{height:48px}.content h2{margin:0}`});
+  await page.evaluate(replaceTitles => {
+    window.labels = Array(16).fill(['Close Thread']);
+    // Model a virtualizer measuring a leading spacer and compensating the offset
+    // after the first programmatic scroll. The overlapping rows stay on screen.
+    document.addEventListener('scroll', e => {
+      const s = e.target;
+      if (!s.matches?.('.scroller') || !s.scrollTop || !s.querySelector('.spacer')) return;
+      s.querySelector('.spacer').remove();
+      s.scrollTop -= 8;
+      if (replaceTitles) for (const title of s.querySelectorAll('h2 > span')) title.replaceWith(title.cloneNode(true));
+    }, true);
+  }, replaceTitles);
+  await read.click();
+  await panel.getByText(/^Partial:/).waitFor();
+  return {page, panel};
+}
+
+test('a measured height correction above the overlapping rows preserves the scan frontier', async t => {
+  const {page, panel} = await measuredList(t, false);
+  assert.deepEqual(await panel.getByText(/^Row \d+$/).allTextContents(), Array.from({length:16}, (_, i) => 'Row '+i));
+  await panel.getByText(/Stopped at rendered boundary; this is not a channel total/).waitFor();
+  assert.deepEqual(await page.evaluate(() => [document.querySelector('.scroller').scrollTop, selected]), [0, []]);
+});
+
+test('a matching scroll correction with replaced overlap titles still stops', async t => {
+  const {page, panel} = await measuredList(t, true);
+  await panel.getByText(/Stopped at list changed/).waitFor();
+  assert.deepEqual(await panel.getByText(/^Row \d+$/).allTextContents(), ['Row 0','Row 1','Row 2','Row 3','Row 4']);
+  assert.deepEqual(await page.evaluate(() => selected), []);
 });
 
 test('a competing context menu cannot confirm the pending card or be dismissed', async t => {

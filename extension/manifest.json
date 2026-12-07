@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Discord Web List All Threads",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Read confirmed open-thread titles in the current Discord channel, or use an optional companion for the server list.",
   "minimum_chrome_version": "116",
   "permissions": [
