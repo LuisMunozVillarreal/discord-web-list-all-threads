@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.3
+
+Continue a bounded channel scan when the virtualized list adjusts its height and scroll offset together and the same overlapping row confirms the movement. Unexplained movement still stops the read.
+
 ## 0.3.2
 
 Renamed the extension to Discord Web List All Threads for its standalone release. Thread detection and companion permissions are unchanged.

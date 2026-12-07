@@ -80,13 +80,29 @@ const scanThreadCards = (() => {
     const first = await waitFor(() => cards()[0], valid);
     const scroller = first && innerScroller(first, dialog);
     const original = scroller?.scrollTop;
-    let top = 0, frontier = -Infinity;
+    let top = 0, frontier = -Infinity, overlap;
+    const centerY = row => {
+      const box = row.getBoundingClientRect();
+      return box.top + box.height / 2;
+    };
     try {
       if (scroller && valid() && !menus().length) scroller.scrollTop = 0;
       windows: for (let win = 0; first && valid(); win++) {
         // Allow scroll handlers to remount/recycle the virtualized window.
         if (scroller) { await pause(); await pause(); }
-        if (!valid() || (scroller && scroller.scrollTop !== top)) { reason = 'list changed'; break; }
+        if (!valid()) { reason = 'list changed'; break; }
+        if (scroller && scroller.scrollTop !== top) {
+          // A virtualizer can measure content above the viewport and compensate
+          // the offset after our scroll. Require a contiguous, anchored window.
+          const actual = scroller.scrollTop, shift = actual - top;
+          if (!overlap || actual <= overlap.from || Math.abs(shift) >= frontier - top ||
+              scroller.scrollHeight - overlap.height !== shift ||
+              innerScroller(overlap.row, dialog) !== scroller || titleOf(overlap.row) !== overlap.title ||
+              overlap.title.innerText.trim() !== overlap.name ||
+              centerY(overlap.row) !== overlap.expectedY) { reason = 'list changed'; break; }
+          frontier += shift;
+          top = actual;
+        }
         const deck = cards();
         if (scroller && deck.some(row => innerScroller(row, dialog) !== scroller)) { reason = 'ambiguous scroller'; break; }
         const y0 = scroller ? scroller.getBoundingClientRect().top + scroller.clientTop : 0;
@@ -109,6 +125,14 @@ const scanThreadCards = (() => {
         frontier = bottom;
         const next = Math.min(scroller.scrollHeight - scroller.clientHeight, top + Math.max(1, Math.floor(scroller.clientHeight * .75)));
         if (next <= top) break;
+        // Keep a witness in the part of this window the next one shares.
+        const row = deck.findLast(row => {
+          const center = top + centerY(row) - y0;
+          return center >= next && center < bottom;
+        });
+        const title = row && titleOf(row);
+        overlap = title && {row, title, name: title.innerText.trim(), from: top,
+          height: scroller.scrollHeight, expectedY: centerY(row) - (next - top)};
         top = next;
         scroller.scrollTop = top;
       }
