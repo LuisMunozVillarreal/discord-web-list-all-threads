@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+Show permission-checked, loaded open threads as links under their parent channel. Discord's own rows take precedence. Removed the floating panel, menu scanner and extension pairing flow. No bot, network requests or stored credentials are used by the extension. This is a partial client-cache view, not a server inventory.
+
 ## 0.3.4
 
 Read beyond the former row, time and viewport limits. Report open, closed and unverified observations, distinct open titles, elapsed time and why traversal stopped.
