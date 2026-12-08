@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Discord Web List All Threads",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Show missing, loaded open threads under their parent channel in the Discord Web sidebar.",
   "minimum_chrome_version": "116",
   "content_scripts": [

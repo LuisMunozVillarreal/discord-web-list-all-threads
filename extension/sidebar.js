@@ -108,8 +108,30 @@
     return svg;
   }
 
+  // React Router's mounted history notifies Discord's route subscribers. A
+  // window.history.pushState here would change the URL but not the chat pane.
+  function openInClient(event, href) {
+    const link = event.currentTarget;
+    const target = link.getAttribute('target') ?? document.querySelector('base[target]')?.target;
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+        (target && target.toLowerCase() !== '_self') || link.hasAttribute('download') || link.href !== location.origin + href) return;
+    const anchor = link.closest('nav #channels')?.querySelector(`a[href]${item}`);
+    if (!anchor) return;
+    const key = Object.keys(anchor).find(k => k.startsWith('__reactFiber$'));
+    for (let f = anchor[key], n = 0; f && n++ < 160; f = f.return) {
+      const router = f.memoizedProps?.value?.history;
+      if (router?.location?.pathname !== location.pathname || typeof router.listen !== 'function' ||
+          typeof router.createHref !== 'function' || typeof router.push !== 'function') continue;
+      router.push(href);
+      event.preventDefault();
+      return;
+    }
+    // Unknown client layout: retain the real anchor rather than fake a route.
+  }
+
   function createEntry(host, href, skin, signature) {
     const a = document.createElement('a'); a.className = 'dwlat-thread'; a.href = href;
+    a.addEventListener('click',event => openInClient(event,href));
     const node = document.createElement(host.tagName === 'UL' ? 'li' : 'div'); node.className = 'dwlat-row';
     if (!skin) {
       a.classList.add('dwlat-fallback'); node.append(a);
