@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.3
+
+Ordinary clicks and Enter on added links open the thread through Discord's mounted router without reloading the tab. Modified clicks and new-tab actions retain normal browser behavior.
+
 ## 0.4.2
 
 Added thread links use the mounted Discord thread row's indentation, branch connectors, typography and interaction styles. No unread indicator, badge, menu action or selection state is copied from the reference row.

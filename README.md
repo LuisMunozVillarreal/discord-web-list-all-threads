@@ -1,6 +1,6 @@
 # Discord Web List All Threads
 
-Load `extension/` unpacked in Chrome 116 or newer, then reload your Discord Web tab. Missing open threads appear as indented links under their parent channel. Select a link to open the thread. There is no scan button, panel, bot or pairing step.
+Load `extension/` unpacked in Chrome 116 or newer, then reload your Discord Web tab. Missing open threads appear as indented links under their parent channel. Click a link or press Enter to open the thread inside Discord without reloading the tab. Modified clicks and new-tab actions use the browser normally. If Discord’s mounted router cannot be identified, the link falls back to ordinary browser navigation. There is no scan button, panel, bot or pairing step.
 
 Discord keeps its own thread rows, badges and controls. The extension adds links only for missing IDs. Two threads with the same title can both appear. When Discord renders a native row for an added thread, the native row takes precedence.
 

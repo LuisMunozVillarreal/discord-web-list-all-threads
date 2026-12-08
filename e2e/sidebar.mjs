@@ -53,7 +53,7 @@ test('installed extension adds navigable missing threads to the right parent wit
   const manager=await ctx.newPage();
   await manager.goto('chrome://extensions/');
   const card=manager.locator('extensions-item').filter({hasText:'Discord Web List All Threads'});
-  assert.equal(await card.evaluate(el=>el.data.version),'0.4.2');
+  assert.equal(await card.evaluate(el=>el.data.version),'0.4.3');
 });
 
 test('reconciles cache-only updates, native takeovers, recycled parents and route changes', async t => {
@@ -145,6 +145,43 @@ test('added rows use the native neutral shell, connectors and own selected state
   await added.locator('xpath=..').locator('.link_FIX[aria-current="page"]').waitFor();
   assert.equal(await bg(added),'rgb(77, 88, 99)');
   await group.getByRole('link',{name:'Same'}).last().click();await page.waitForURL('https://discord.com/channels/123/903');
+});
+
+test('click and Enter route through the client without replacing the document', async t => {
+  const {page,requests}=await fixture(t);
+  await page.evaluate(()=>{
+    window.originalDocument=document;
+    const content=document.createElement('main');content.textContent='Current channel';document.body.append(content);
+    const listeners=new Set();
+    const router={location:{pathname:location.pathname},createHref:l=>l.pathname,
+      listen(fn){listeners.add(fn)},push(path){history.pushState(null,'',path);this.location={pathname:path};for(const fn of listeners)fn(path)}};
+    router.listen(path=>{content.textContent={'/channels/123/902':'Messages in first thread','/channels/123/910':'Messages in help thread'}[path]});
+    const provider={memoizedProps:{value:{history:router,location:router.location}}};
+    for(const a of list.querySelectorAll('a[data-list-item-id]'))a.__reactFiber$fixture.return.return.return=provider;
+  });
+  const origin=await page.evaluate(()=>performance.timeOrigin);
+  const first=page.locator('a.dwlat-thread[href="/channels/123/902"]');
+  for (const options of [{modifiers:['Control']},{button:'middle'},{target:'_blank'}]) {
+    if (options.target) await first.evaluate(a=>a.target='_blank');
+    const [tab]=await Promise.all([page.context().waitForEvent('page'),first.click(options.target?{}:options)]);
+    const session=await page.context().newCDPSession(tab);
+    const {entries,currentIndex}=await session.send('Page.getNavigationHistory');
+    assert.equal(entries[currentIndex].url,'https://discord.com/channels/123/902');
+    await session.detach();await tab.close();
+    assert.equal(page.url(),route);assert.equal(await page.locator('main').textContent(),'Current channel');
+  }
+  await first.evaluate(a=>a.removeAttribute('target'));
+  const priorRequests=[...requests];
+  await first.click();
+  await page.waitForURL('**/channels/123/902');
+  assert.equal(await page.evaluate(()=>document===window.originalDocument),true,'click replaced the document');
+  assert.equal(await page.locator('main').textContent(),'Messages in first thread');
+  const second=page.getByRole('link',{name:'<Help>'});await second.focus();await second.press('Enter');
+  await page.waitForURL('**/channels/123/910');
+  assert.equal(await page.locator('main').textContent(),'Messages in help thread');
+  assert.equal(await page.evaluate(()=>document===window.originalDocument),true);
+  assert.equal(await page.evaluate(()=>performance.timeOrigin),origin);
+  assert.deepEqual(requests,priorRequests);
 });
 
 test('without the extension the fixture has only native channels and thread rows', async t => {
