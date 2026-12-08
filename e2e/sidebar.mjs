@@ -53,7 +53,7 @@ test('installed extension adds navigable missing threads to the right parent wit
   const manager=await ctx.newPage();
   await manager.goto('chrome://extensions/');
   const card=manager.locator('extensions-item').filter({hasText:'Discord Web List All Threads'});
-  assert.equal(await card.evaluate(el=>el.data.version),'0.4.1');
+  assert.equal(await card.evaluate(el=>el.data.version),'0.4.2');
 });
 
 test('reconciles cache-only updates, native takeovers, recycled parents and route changes', async t => {
@@ -113,6 +113,38 @@ test('places missing links after the native buttons in the verified sibling grou
   assert.equal(await page.locator('#row456 .dwlat-thread').count(),0);
   await group.getByRole('button').evaluate(b=>b.dataset.listItemId='channels___910');
   await group.getByRole('link').first().waitFor({state:'detached'});
+});
+
+test('added rows use the native neutral shell, connectors and own selected state', async t => {
+  const {page}=await fixture(t);
+  await page.addStyleTag({content:`.containerDefault_FIX{position:relative;list-style:none}.spine_FIX{position:absolute;left:18px}
+    .wrapper_FIX.typeThread_FIX{margin:0 8px 0 32px;padding:1px 0}.link_FIX{display:block;padding:4px 8px;border-radius:8px}
+    .linkTop_FIX{display:flex}.name_FIX{font:500 14px/24px sans-serif;color:#999}.overflow_FIX{overflow:hidden;text-overflow:ellipsis}
+    .wrapper_FIX:hover .link_FIX{background:rgb(11,22,33)}.wrapper_FIX:active .link_FIX{background:rgb(44,55,66)}
+    .wrapper_FIX.modeSelected_FIX .link_FIX{background:rgb(77,88,99)}`});
+  await page.evaluate(()=>{
+    const host=document.createElement('li'); const spine=inv=>'<svg aria-hidden="true" class="spine_FIX'+(inv?' invertedSpine_FIX':'')+'" width="10" height="19" viewBox="0 0 10 19"><path fill="currentColor" d="M0 0H2V19H0Z"/></svg>';
+    host.innerHTML='<ul role="group"><div class="spineBorder_FIX"></div><li class="containerDefault_FIX" role="listitem">'+spine(false)+spine(true)+
+      '<div class="iconVisibility_FIX wrapper_FIX typeThread_FIX modeUnreadImportant_FIX"><div class="unread_FIX"></div><div class="link_FIX" role="button" data-list-item-id="channels___901"><div class="linkTop_FIX"><div class="body-sm/medium_FIX name_FIX"><div class="overflow_FIX">Native</div><span hidden>Do not copy</span></div><div class="children_FIX"><button>Action</button><span class="badge">7</span></div></div></div></div></li></ul>';
+    native.remove();row456.after(host);
+  });
+  const group=page.locator('#row456 + li > ul'), nativeLink=group.locator('[data-list-item-id]');
+  const added=group.getByRole('link',{name:'Same'}).first(); await added.waitFor();
+  assert.equal(await group.locator('.dwlat-row > .wrapper_FIX.typeThread_FIX > a.link_FIX > .linkTop_FIX > .name_FIX > .overflow_FIX').count(),2);
+  assert.equal(await group.locator('.dwlat-row :is(.unread_FIX,.modeUnreadImportant_FIX,button,.badge,[data-list-item-id],[id])').count(),0);
+  assert.equal(await group.locator('.dwlat-row').first().locator(':scope > svg').count(),2);
+  assert.equal(await group.locator('.dwlat-row').last().locator(':scope > svg:visible').count(),1);
+  const geometry=a=>a.evaluate(e=>{const b=e.getBoundingClientRect(),s=getComputedStyle(e.querySelector('.overflow_FIX'));return [b.x,b.width,b.height,s.font,s.color]});
+  assert.deepEqual(await geometry(added),await geometry(nativeLink));
+  const bg=a=>a.evaluate(e=>getComputedStyle(e).backgroundColor);
+  for(const a of [nativeLink,added]){
+    await a.hover();assert.equal(await bg(a),'rgb(11, 22, 33)');await page.mouse.down();
+    try { assert.equal(await bg(a),'rgb(44, 55, 66)'); } finally {await page.mouse.move(0,0);await page.mouse.up();}
+  }
+  await page.evaluate(()=>history.pushState(null,'','/channels/123/902'));
+  await added.locator('xpath=..').locator('.link_FIX[aria-current="page"]').waitFor();
+  assert.equal(await bg(added),'rgb(77, 88, 99)');
+  await group.getByRole('link',{name:'Same'}).last().click();await page.waitForURL('https://discord.com/channels/123/903');
 });
 
 test('without the extension the fixture has only native channels and thread rows', async t => {
