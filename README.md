@@ -4,6 +4,8 @@ Load `extension/` unpacked in Chrome 116 or newer, then reload your Discord Web 
 
 Discord keeps its own thread rows, badges and controls. The extension adds links only for missing IDs. Two threads with the same title can both appear. When Discord renders a native row for an added thread, the native row takes precedence.
 
+When a native thread row is mounted, the extension uses Discord's layout, typography, branch connectors and hover styling for its links. It does not copy another thread's unread state, badges, or actions. If the native layout is unavailable or unrecognized, the thread remains a plain navigable link.
+
 ## What the extension can see
 
 The extension reads the current server's mounted channel list and thread metadata already in the client. It does not open menus, move focus, scroll, switch channels or make requests to discover threads. It does not read messages, tokens, browser storage or network traffic, and does not persist thread data. The [standalone companion](companion/README.md) is separate; the extension no longer connects to it.

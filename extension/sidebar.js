@@ -79,6 +79,51 @@
     return result;
   }
 
+  // Read only the known presentation slots; never clone a React node, an
+  // accessibility ID, a state class, a badge, a handler or arbitrary SVG.
+  const part = (el, stem) => [...el?.classList || []].find(c => c.startsWith(`${stem}_`)) || '';
+  function presentation(row) {
+    const control = row.querySelector(item), wrap = control?.parentElement;
+    const top = control?.firstElementChild, name = top?.firstElementChild;
+    const skin = {row:part(row,'containerDefault'), wrap:part(wrap,'wrapper'),
+      type:part(wrap,'typeThread'), link:part(control,'link'), top:part(top,'linkTop'),
+      name:part(name,'name'), font:part(name,'body-sm/medium'), text:part(name?.firstElementChild,'overflow')};
+    if (wrap?.parentElement !== row || Object.values(skin).some(c => !c)) return;
+    const svg = row.querySelector(':scope > svg');
+    const paths = svg && [...svg.children].map(p => p.localName === 'path' && p.getAttribute('d'));
+    if (!part(svg,'spine') || svg.getAttribute('viewBox') !== '0 0 10 19' || !paths.length ||
+        !paths.every(d => typeof d === 'string' && d.length <= 1024 && /^[\d.eE, mlhvcsqtaz+\-]+$/i.test(d))) return;
+    return {...skin, spine:part(svg,'spine'), paths};
+  }
+
+  function connector(skin, inverted) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns,'svg');
+    svg.classList.add(skin.spine);
+    if (inverted) svg.classList.add(skin.spine.replace(/^spine_/, 'invertedSpine_'), 'dwlat-return');
+    for (const [k,v] of Object.entries({width:10,height:19,viewBox:'0 0 10 19',fill:'none','aria-hidden':'true'})) svg.setAttribute(k,v);
+    for (const d of skin.paths) {
+      const path = document.createElementNS(ns,'path'); path.setAttribute('d',d); path.setAttribute('fill','currentColor'); svg.append(path);
+    }
+    return svg;
+  }
+
+  function createEntry(host, href, skin, signature) {
+    const a = document.createElement('a'); a.className = 'dwlat-thread'; a.href = href;
+    const node = document.createElement(host.tagName === 'UL' ? 'li' : 'div'); node.className = 'dwlat-row';
+    if (!skin) {
+      a.classList.add('dwlat-fallback'); node.append(a);
+      return {a,node,label:a,signature};
+    }
+    const div = (...classes) => {const el=document.createElement('div'); el.classList.add(...classes); return el;};
+    node.classList.add(skin.row);
+    const wrapper = div(skin.wrap,skin.type), top = div(skin.top), name = div(skin.name,skin.font), label = div(skin.text);
+    name.dataset.textVariant = 'body-sm/medium'; a.classList.add(skin.link);
+    name.append(label); top.append(name); a.append(top); wrapper.append(a);
+    node.append(connector(skin,false),connector(skin,true),wrapper);
+    return {a,node,label,wrapper,selectedClass:skin.wrap.replace(/^wrapper_/, 'modeSelected_'),signature};
+  }
+
   function update(root, guild) {
     let desired;
     try { desired = root && missing(root,guild); } catch { /* unsupported client build: clear our rows */ }
@@ -86,19 +131,28 @@
       if (node.isConnected && node.contains(a) && desired?.get(key)?.host === node.parentNode) continue;
       node.remove(); owned.delete(key);
     }
+    const skins = new Map();
+    let sidebarSkin;
     for (const [key,{host,name}] of desired || []) {
-      let entry = owned.get(key);
-      if (!entry) {
-        const a = document.createElement('a');
-        a.className = 'dwlat-thread';
-        a.href = `/channels/${guild}/${key}`;
-        let node = a;
-        if (host.tagName === 'UL') {
-          node = document.createElement('li'); node.className = 'dwlat-row'; node.append(a);
+      if (!skins.has(host)) {
+        const rows = host.querySelectorAll(':scope > li:not(.dwlat-row)');
+        let skin = [...rows].map(presentation).find(Boolean);
+        if (!skin) {
+          sidebarSkin ??= [...root.querySelectorAll('ul[role="group"] > li:not(.dwlat-row)')].map(presentation).find(Boolean) || null;
+          skin = sidebarSkin;
         }
-        entry = {a,node}; owned.set(key,entry); host.append(node);
+        skins.set(host,{skin,signature:JSON.stringify(skin)});
       }
-      if (entry.a.textContent !== name) entry.a.textContent = name;
+      const {skin,signature} = skins.get(host), href = `/channels/${guild}/${key}`;
+      let entry = owned.get(key);
+      if (!entry || entry.signature !== signature) {
+        entry?.node.remove(); entry = createEntry(host,href,skin,signature);
+        owned.set(key,entry); host.append(entry.node);
+      }
+      if (entry.label.textContent !== name) entry.label.textContent = name;
+      const selected = location.pathname === href;
+      entry.wrapper?.classList.toggle(entry.selectedClass,selected);
+      if (selected) entry.a.setAttribute('aria-current','page'); else entry.a.removeAttribute('aria-current');
     }
   }
   let observed, frame;

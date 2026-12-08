@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+Added thread links use the mounted Discord thread row's indentation, branch connectors, typography and interaction styles. No unread indicator, badge, menu action or selection state is copied from the reference row.
+
 ## 0.4.1
 
 Show permission-checked, loaded open threads as links under their parent channel. Discord's own rows take precedence. Removed the floating panel, menu scanner and extension pairing flow. No bot, network requests or stored credentials are used by the extension. This is a partial client-cache view, not a server inventory.
