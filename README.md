@@ -1,6 +1,24 @@
 # Discord Web List All Threads
 
-Load `extension/` unpacked in Chrome 116 or newer, then reload your Discord Web tab. Missing open threads appear as indented links under their parent channel. Click a link or press Enter to open the thread inside Discord without reloading the tab. Modified clicks and new-tab actions use the browser normally. If Discord’s mounted router cannot be identified, the link falls back to ordinary browser navigation. There is no scan button, panel, bot or pairing step.
+## Install in Chrome
+
+No build step is needed. Chrome 116 or newer loads the files in `extension/` directly. Node.js, npm, and Python are not required for installation.
+
+1. If you already cloned the feature branch, use that checkout. Otherwise, while [PR #1](https://github.com/LuisMunozVillarreal/discord-web-list-all-threads/pull/1) is open, clone it into a folder you intend to keep:
+
+   ```sh
+   git clone --branch feat/discord-web-list-all-threads https://github.com/LuisMunozVillarreal/discord-web-list-all-threads.git
+   ```
+
+2. Open `chrome://extensions` and enable **Developer mode**.
+3. Click **Load unpacked** and select `discord-web-list-all-threads/extension/`, the folder containing `manifest.json`, not the repository root. Leave it in place; Chrome loads it from that path.
+4. Refresh any open Discord Web tabs.
+
+To update later, run `git pull --ff-only` in the checkout, click **Reload** on the extension's card in `chrome://extensions`, then refresh Discord. You do not need to load the folder again.
+
+## Using the extension
+
+Missing open threads appear as indented links under their parent channel. Click a link or press Enter to open the thread inside Discord without reloading the tab. Modified clicks and new-tab actions use the browser normally. If Discord’s mounted router cannot be identified, the link falls back to ordinary browser navigation. There is no scan button, panel, bot or pairing step.
 
 Discord keeps its own thread rows, badges and controls. The extension adds links only for missing IDs. Two threads with the same title can both appear. When Discord renders a native row for an added thread, the native row takes precedence.
 
