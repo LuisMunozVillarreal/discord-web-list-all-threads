@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.4
+
+Keep added thread links in place when a context menu hides the sidebar from assistive technology. Archived threads and threads that lose view permission still disappear while the menu is open.
+
 ## 0.4.3
 
 Ordinary clicks and Enter on added links open the thread through Discord's mounted router without reloading the tab. Modified clicks and new-tab actions retain normal browser behavior.

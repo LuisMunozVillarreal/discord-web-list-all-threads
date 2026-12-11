@@ -53,7 +53,49 @@ test('installed extension adds navigable missing threads to the right parent wit
   const manager=await ctx.newPage();
   await manager.goto('chrome://extensions/');
   const card=manager.locator('extensions-item').filter({hasText:'Discord Web List All Threads'});
-  assert.equal(await card.evaluate(el=>el.data.version),'0.4.3');
+  assert.equal(await card.evaluate(el=>el.data.version),'0.4.4');
+});
+
+test('right-click menu keeps the same thread rows while permissions and archives still reconcile', async t => {
+  const {page}=await fixture(t);
+  await page.evaluate(()=>{
+    const host=document.createElement('li');
+    host.innerHTML='<ul role="group"><li><button data-list-item-id="channels___901">Native</button></li></ul>';
+    native.remove(); row456.after(host);
+    const button=host.querySelector('button');
+    button.addEventListener('contextmenu',event=>{
+      if (event.defaultPrevented) return;
+      event.preventDefault(); // The client owns opening and dismissing this menu.
+      const menu=document.createElement('div'); menu.setAttribute('role','menu'); menu.tabIndex=-1;
+      menu.textContent='Thread options'; document.body.append(menu); menu.focus();
+      list.closest('nav').setAttribute('aria-hidden','true');
+      menu.onkeydown=e=>{
+        if (e.key==='Escape') {list.closest('nav').removeAttribute('aria-hidden'); menu.remove(); button.focus();}
+      };
+    });
+  });
+  const group=page.locator('#row456 + li > ul');
+  await group.locator('.dwlat-thread').first().waitFor();
+  await page.evaluate(()=>{window.originalLinks=[...list.querySelectorAll('.dwlat-thread')];});
+  await group.getByRole('button').click({button:'right'});
+  const menu=page.getByRole('menu'); await menu.waitFor();
+  // Wait for an actual cache refresh, not just the frame in which the menu opened.
+  await page.evaluate(()=>{records[457][0].name='Updated';});
+  await page.waitForFunction(()=>originalLinks.some(a=>!a.isConnected || a.textContent==='Updated'));
+  assert.equal(await page.evaluate(()=>originalLinks.every(a=>a.isConnected)),true,'opening the menu detached a thread link');
+  await page.evaluate(()=>{
+    const can=stores[1].can.bind(stores[1]);
+    stores[1].can=(bit,c)=>c.id!=='902' && can(bit,c);
+    records[456][2].threadMetadata.archived=true;
+  });
+  await group.locator('.dwlat-thread').first().waitFor({state:'detached'});
+  assert.deepEqual(await page.evaluate(()=>[document.activeElement.getAttribute('role'),originalLinks.filter(a=>a.isConnected).map(a=>a.textContent)]),['menu',['Updated']]);
+  await page.keyboard.press('Escape'); await menu.waitFor({state:'detached'});
+  assert.equal(await page.evaluate(()=>document.activeElement.dataset.listItemId),'channels___901');
+  await page.evaluate(()=>{records[457][0].name='After dismissal';});
+  await page.getByRole('link',{name:'After dismissal'}).waitFor();
+  assert.equal(await page.evaluate(()=>originalLinks.includes(row457.querySelector('.dwlat-thread'))),true);
+  assert.equal(await group.locator('.dwlat-thread').count(),0);
 });
 
 test('reconciles cache-only updates, native takeovers, recycled parents and route changes', async t => {

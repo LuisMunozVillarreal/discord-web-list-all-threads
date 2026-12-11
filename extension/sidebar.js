@@ -5,7 +5,9 @@
   const item = '[data-list-item-id^="channels___"]';
   const decimal = value => typeof value === 'string' && /^\d{1,20}$/.test(value);
   const itemId = el => el.getAttribute('data-list-item-id')?.match(/^channels___(\d{1,20})$/)?.[1];
-  const visible = el => el.getClientRects().length && !el.closest('[hidden],[inert],[aria-hidden="true"]') &&
+  const ariaHidden = '[aria-hidden="true"]';
+  const visible = (el, menuMask = null) => el.getClientRects().length && !el.closest('[hidden],[inert]') &&
+    el.closest(ariaHidden) === menuMask &&
     getComputedStyle(el).visibility === 'visible';
   const view = 1024n; // VIEW_CHANNEL
 
@@ -29,13 +31,13 @@
     }
   }
 
-  function target(a, parent, guild, channels) {
+  function target(a, parent, guild, channels, menuMask) {
     const row = a.closest('li');
-    if (!row || !visible(a) || a.closest('[aria-expanded="false"]')) return;
+    if (!row || !visible(a,menuMask) || a.closest('[aria-expanded="false"]')) return;
     const next = row.nextElementSibling;
     const group = next?.matches('li') && next.querySelector(':scope > ul[role="group"]');
     if (!group) return a.matches('[aria-expanded="true"]') ? row : null;
-    if (!visible(group)) return;
+    if (!visible(group,menuMask)) return;
     // The spine is decorative. Require positive ownership evidence for every
     // native child; adjacency alone does not establish the group's parent.
     const children = [...group.querySelectorAll(':scope > li:not(.dwlat-row)')];
@@ -62,11 +64,15 @@
     const stores = sidebarStores(anchors);
     if (!stores) return result;
     const {channels, permissions} = stores;
+    // A menu can hide the whole sidebar from assistive technology without
+    // hiding its rows on screen. Do not mistake that mask for a hidden row.
+    const mask = root.closest(ariaHidden);
+    const menuMask = mask && [...document.querySelectorAll('[role="menu"]')].some(menu => visible(menu)) ? mask : null;
     for (const [parent,a] of parents) {
       if (!a) continue;
       const channel = channels.getChannel(parent);
       if (channel?.guild_id !== guild || permissions.can(view,channel) !== true) continue;
-      const host = target(a,parent,guild,channels);
+      const host = target(a,parent,guild,channels,menuMask);
       if (!host) continue;
       for (const c of channels.getAllThreadsForParent(parent)) {
         if (!decimal(c?.id) || native.has(c.id) || c.parent_id !== parent || c.guild_id !== guild ||
