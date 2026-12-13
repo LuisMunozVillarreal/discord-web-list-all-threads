@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.5
+
+Right-click an added thread to open Discord's native thread menu for that thread without navigating.
+
 ## 0.4.4
 
 Keep added thread links in place when a context menu hides the sidebar from assistive technology. Archived threads and threads that lose view permission still disappear while the menu is open.
