@@ -1,5 +1,5 @@
 // MAIN world: read the same in-memory stores Discord uses for its thread list.
-// No extension API, module loader, dispatcher, network or cross-world bridge.
+// Only an explicit context-menu request loads Discord's native thread menu.
 (() => {
   const owned = new Map(); // thread ID -> our link and its disposable wrapper
   const item = '[data-list-item-id^="channels___"]';
@@ -79,7 +79,7 @@
             ![10,11,12].includes(c.type) || c.threadMetadata?.archived !== false ||
             typeof c.name !== 'string' || !c.name.trim() || channels.getChannel(c.id) !== c ||
             permissions.can(view,c) !== true) continue;
-        result.set(c.id,{host, name:c.name});
+        result.set(c.id,{host, name:c.name, channel:c});
       }
     }
     return result;
@@ -135,9 +135,46 @@
     // Unknown client layout: retain the real anchor rather than fake a route.
   }
 
+  // Discord's sidebar callback closes over another thread's ID. Use its
+  // lazy menu and JSX entry points directly, never that bound callback.
+  let runtime;
+  function threadMenu() {
+    if (!runtime) {
+      const queue = window.webpackChunkdiscord_app;
+      if (!Array.isArray(queue) || queue.push === Array.prototype.push) return;
+      const probe = [[Symbol()], {}, load => { runtime = load; }];
+      try { queue.push(probe); } finally { if (queue.at(-1) === probe) queue.pop(); }
+    }
+    // The quick switcher in the main bundle lists the build-specific chunks
+    // for the same thread menu, even when no native thread is mounted.
+    const source = runtime?.m?.[910839]?.toString();
+    const chunks = source?.match(/\.PRIVATE_THREAD:return[^;]{0,160}?Promise\.all\(\[([\w$.,()]+)\]\)\.then\(\w+\.bind\(\w+,949488\)\)/)?.[1];
+    if (!chunks || !/^\w+\.e\(\d+\)(,\w+\.e\(\d+\))*$/.test(chunks) || typeof runtime.e !== 'function') return;
+    const open = runtime(442433).L3, jsx = runtime(477900).jsx;
+    if (typeof open !== 'function' || typeof jsx !== 'function') return;
+    return (event,channel) => open(event,async () => {
+      await Promise.all(chunks.match(/\d+(?=\))/g).map(id => runtime.e(Number(id))));
+      if (!runtime.m[949488]?.toString().includes('thread-context')) return () => null;
+      const Menu = runtime(949488).default;
+      return props => jsx(Menu,{...props,channel});
+    });
+  }
+
+  function openThreadMenu(event, href) {
+    const link = event.currentTarget, [, ,guild,id] = href.split('/');
+    const root = link.closest('nav #channels');
+    if (event.defaultPrevented || !root || owned.get(id)?.a !== link || link.href !== location.origin + href ||
+        location.pathname.split('/')[2] !== guild) return;
+    try {
+      const record = missing(root,guild).get(id);
+      if (record && record.host === link.closest('.dwlat-row')?.parentNode) threadMenu()?.(event,record.channel);
+    } catch { /* Unsupported client: leave the browser menu alone. */ }
+  }
+
   function createEntry(host, href, skin, signature) {
     const a = document.createElement('a'); a.className = 'dwlat-thread'; a.href = href;
     a.addEventListener('click',event => openInClient(event,href));
+    a.addEventListener('contextmenu',event => openThreadMenu(event,href));
     const node = document.createElement(host.tagName === 'UL' ? 'li' : 'div'); node.className = 'dwlat-row';
     if (!skin) {
       a.classList.add('dwlat-fallback'); node.append(a);

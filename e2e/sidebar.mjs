@@ -53,7 +53,45 @@ test('installed extension adds navigable missing threads to the right parent wit
   const manager=await ctx.newPage();
   await manager.goto('chrome://extensions/');
   const card=manager.locator('extensions-item').filter({hasText:'Discord Web List All Threads'});
-  assert.equal(await card.evaluate(el=>el.data.version),'0.4.4');
+  assert.equal(await card.evaluate(el=>el.data.version),'0.4.5');
+});
+
+test('right-click uses the native thread menu for the clicked ID without navigating', async t => {
+  const {page}=await fixture(t);
+  await page.evaluate(()=>{
+    // Model Discord's lazy menu entry points, including the thread-specific chunk list.
+    const loaded=[];
+    function ThreadMenu({channel}) {
+      const menu=document.createElement('div'); menu.role='menu'; menu.textContent=channel.id;
+      document.body.append(menu);
+    }
+    function open(event,renderLazy) {
+      event.preventDefault(); event.stopPropagation();
+      renderLazy().then(render=>render({}));
+    }
+    const runtime=id=>({442433:{L3:open},477900:{jsx:(type,props)=>type(props)},
+      949488:loaded.join() === '12,34' ? {default:ThreadMenu} : null})[id];
+    runtime.e=async id=>loaded.push(id);
+    runtime.m={910839:function(e,t,n){switch(e.type){case t.PRIVATE_THREAD:return open(e,async()=>{
+      const menu=await Promise.all([n.e(12),n.e(34)]).then(n.bind(n,949488));return menu;
+    });}},949488:()=>({navId:'thread-context'})};
+    window.webpackChunkdiscord_app=[];
+    webpackChunkdiscord_app.push=function(entry){Array.prototype.push.call(this,entry);entry[2](runtime);};
+    native.oncontextmenu=event=>open(event,async()=>()=>ThreadMenu({channel:records[456][0]}));
+  });
+  for(const id of ['901','903']) {
+    await page.locator(`a[href="/channels/123/${id}"]`).click({button:'right'});
+    const menu=page.getByRole('menu'); await menu.waitFor();
+    assert.equal(await menu.textContent(),id);
+    await menu.evaluate(el=>el.remove());
+  }
+  assert.equal(page.url(),route);
+  assert.equal(await page.evaluate(()=>webpackChunkdiscord_app.length),0);
+  assert.equal(await page.evaluate(()=>{
+    records[456][1].threadMetadata.archived=true;
+    return document.querySelector('a[href$="/902"]').dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+  }),true);
+  assert.equal(await page.getByRole('menu').count(),0);
 });
 
 test('right-click menu keeps the same thread rows while permissions and archives still reconcile', async t => {

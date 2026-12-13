@@ -20,6 +20,8 @@ To update later, run `git pull --ff-only` in the checkout, click **Reload** on t
 
 Missing open threads appear as indented links under their parent channel. Click a link or press Enter to open the thread inside Discord without reloading the tab. Modified clicks and new-tab actions use the browser normally. If Discord’s mounted router cannot be identified, the link falls back to ordinary browser navigation. There is no scan button, panel, bot or pairing step.
 
+Right-click an added link to open Discord's own menu for that thread. Discord decides which actions you can use. If the extension cannot identify the menu loader, Chrome shows its regular link menu.
+
 Discord keeps its own thread rows, badges and controls. The extension adds links only for missing IDs. Two threads with the same title can both appear. When Discord renders a native row for an added thread, the native row takes precedence.
 
 When a native thread row is mounted, the extension uses Discord's layout, typography, branch connectors and hover styling for its links. It does not copy another thread's unread state, badges, or actions. If the native layout is unavailable or unrecognized, the thread remains a plain navigable link.
@@ -32,7 +34,7 @@ The extension reads the current server's mounted channel list and thread metadat
 
 ### Source and compatibility
 
-The extension reads `ChannelStore.getAllThreadsForParent` from Flux hook refs on mounted sidebar components. It verifies each record against `getChannel(id)`, its guild and parent, thread type, name, explicit `threadMetadata.archived === false` and `PermissionStore.can(VIEW_CHANNEL, channel)`. These are private client implementation details, not a supported Discord API. The extension does not invoke a React selector, load client modules or dispatch client actions.
+The extension reads `ChannelStore.getAllThreadsForParent` from Flux hook refs on mounted sidebar components. It verifies each record against `getChannel(id)`, its guild and parent, thread type, name, explicit `threadMetadata.archived === false` and `PermissionStore.can(VIEW_CHANNEL, channel)`. These are private client implementation details, not a supported Discord API. Only on a context-menu request, the extension uses Discord's Webpack runtime to load the same thread menu as the sidebar. It passes the clicked thread's current channel record to Discord rather than reusing a different row's handler.
 
 In the observed layout, the parent channel link is in one list item and its native threads are buttons in the next item's `ul[role="group"]`. The extension checks that the native thread records belong to the parent before appending its own list items. If there is no group, it adds links inside a parent row only when its link explicitly indicates that it is expanded. Ambiguous groups and unsupported layouts are skipped.
 
