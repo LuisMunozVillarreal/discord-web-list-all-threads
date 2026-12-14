@@ -20,7 +20,7 @@ To update later, run `git pull --ff-only` in the checkout, click **Reload** on t
 
 Missing open threads appear as indented links under their parent channel. Click a link or press Enter to open the thread inside Discord without reloading the tab. Modified clicks and new-tab actions use the browser normally. If Discord’s mounted router cannot be identified, the link falls back to ordinary browser navigation. There is no scan button, panel, bot or pairing step.
 
-Right-click an added link to open Discord's own menu for that thread. Discord decides which actions you can use. If the extension cannot identify the menu loader, Chrome shows its regular link menu.
+Right-click anywhere on an added row to open Discord's own menu for that thread. Discord decides which actions you can use. If the extension cannot identify the menu loader, the browser's default menu remains available.
 
 Discord keeps its own thread rows, badges and controls. The extension adds links only for missing IDs. Two threads with the same title can both appear. When Discord renders a native row for an added thread, the native row takes precedence.
 

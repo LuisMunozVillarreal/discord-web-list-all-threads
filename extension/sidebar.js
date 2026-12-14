@@ -138,22 +138,36 @@
   // Discord's sidebar callback closes over another thread's ID. Use its
   // lazy menu and JSX entry points directly, never that bound callback.
   let runtime;
-  function threadMenu() {
+  function menuChunks(root) {
+    const pattern = /Promise\.all\(\[((?:[\w$]+\.e\(\d+\),?)+)\]\)\.then\([\w$]+\.bind\([\w$]+,949488\)\)/;
+    // Read the import list, not the bound thread. The handler typically
+    // lives on the wrapper rather than the element with the channel ID.
+    for (const control of root.querySelectorAll(item)) {
+      for (const el of [control,control.parentElement]) {
+        const key = Object.keys(el).find(k => k.startsWith('__reactProps$'));
+        const chunks = el[key]?.onContextMenu?.toString().match(pattern)?.[1];
+        if (chunks) return chunks;
+      }
+    }
+    // No mounted thread: the quick switcher imports the same menu.
+    return runtime.m?.[910839]?.toString().match(pattern)?.[1];
+  }
+
+  function threadMenu(root) {
     if (!runtime) {
       const queue = window.webpackChunkdiscord_app;
       if (!Array.isArray(queue) || queue.push === Array.prototype.push) return;
       const probe = [[Symbol()], {}, load => { runtime = load; }];
       try { queue.push(probe); } finally { if (queue.at(-1) === probe) queue.pop(); }
     }
-    // The quick switcher in the main bundle lists the build-specific chunks
-    // for the same thread menu, even when no native thread is mounted.
-    const source = runtime?.m?.[910839]?.toString();
-    const chunks = source?.match(/\.PRIVATE_THREAD:return[^;]{0,160}?Promise\.all\(\[([\w$.,()]+)\]\)\.then\(\w+\.bind\(\w+,949488\)\)/)?.[1];
-    if (!chunks || !/^\w+\.e\(\d+\)(,\w+\.e\(\d+\))*$/.test(chunks) || typeof runtime.e !== 'function') return;
+    if (!runtime?.m) return;
+    const loaded = runtime.m[949488]?.toString().includes('thread-context');
+    const chunks = typeof runtime.e === 'function' && menuChunks(root);
+    if (!loaded && !chunks) return;
     const open = runtime(442433).L3, jsx = runtime(477900).jsx;
     if (typeof open !== 'function' || typeof jsx !== 'function') return;
     return (event,channel) => open(event,async () => {
-      await Promise.all(chunks.match(/\d+(?=\))/g).map(id => runtime.e(Number(id))));
+      if (chunks) await Promise.all(chunks.match(/\d+(?=\))/g).map(id => runtime.e(Number(id))));
       if (!runtime.m[949488]?.toString().includes('thread-context')) return () => null;
       const Menu = runtime(949488).default;
       return props => jsx(Menu,{...props,channel});
@@ -161,21 +175,26 @@
   }
 
   function openThreadMenu(event, href) {
-    const link = event.currentTarget, [, ,guild,id] = href.split('/');
+    const node = event.currentTarget, [, ,guild,id] = href.split('/');
+    const link = owned.get(id)?.a;
+    if (!link || owned.get(id).node !== node || !node.contains(link)) return;
     const root = link.closest('nav #channels');
-    if (event.defaultPrevented || !root || owned.get(id)?.a !== link || link.href !== location.origin + href ||
+    if (event.defaultPrevented || !root || link.href !== location.origin + href ||
         location.pathname.split('/')[2] !== guild) return;
     try {
       const record = missing(root,guild).get(id);
-      if (record && record.host === link.closest('.dwlat-row')?.parentNode) threadMenu()?.(event,record.channel);
+      if (!record || record.host !== node.parentNode) return;
+      // Never let Discord mistake a thread click for empty sidebar space.
+      event.stopPropagation();
+      threadMenu(root)?.(event,record.channel);
     } catch { /* Unsupported client: leave the browser menu alone. */ }
   }
 
   function createEntry(host, href, skin, signature) {
     const a = document.createElement('a'); a.className = 'dwlat-thread'; a.href = href;
     a.addEventListener('click',event => openInClient(event,href));
-    a.addEventListener('contextmenu',event => openThreadMenu(event,href));
     const node = document.createElement(host.tagName === 'UL' ? 'li' : 'div'); node.className = 'dwlat-row';
+    node.addEventListener('contextmenu',event => openThreadMenu(event,href),true);
     if (!skin) {
       a.classList.add('dwlat-fallback'); node.append(a);
       return {a,node,label:a,signature};
