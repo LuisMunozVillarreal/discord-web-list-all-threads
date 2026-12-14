@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.7
+
+Select the Discord runtime that owns the context menu when multiple bundles respond. This prevents Chrome's link menu from appearing instead of thread actions.
+
 ## 0.4.6
 
 Handle right-clicks across the whole added row, including the indentation. Use the sidebar's thread menu loader when available and stop the channel-list menu from taking over.
