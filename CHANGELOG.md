@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.6
+
+Handle right-clicks across the whole added row, including the indentation. Use the sidebar's thread menu loader when available and stop the channel-list menu from taking over.
+
 ## 0.4.5
 
 Right-click an added thread to open Discord's native thread menu for that thread without navigating.

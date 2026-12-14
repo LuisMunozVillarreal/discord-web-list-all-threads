@@ -8,6 +8,6 @@ test('all release metadata agrees with the newest changelog entry', () => {
     return JSON.parse(readFileSync(path));
   });
   const [, release] = /^## (\d+\.\d+\.\d+)$/m.exec(readFileSync('CHANGELOG.md', 'utf8'));
-  assert.equal(release, '0.4.5');
+  assert.equal(release, '0.4.6');
   for (const item of [...versions, versions[2].packages['']]) assert.equal(item.version, release);
 });
