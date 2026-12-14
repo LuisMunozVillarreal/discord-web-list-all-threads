@@ -157,7 +157,11 @@
     if (!runtime) {
       const queue = window.webpackChunkdiscord_app;
       if (!Array.isArray(queue) || queue.push === Array.prototype.push) return;
-      const probe = [[Symbol()], {}, load => { runtime = load; }];
+      // Several Discord bundles share this queue. Later callbacks can be
+      // auxiliary runtimes with JSX but no context-menu dispatcher.
+      const probe = [[Symbol()], {}, load => {
+        if (!runtime && load.m?.[442433] && load.m[477900]) runtime = load;
+      }];
       try { queue.push(probe); } finally { if (queue.at(-1) === probe) queue.pop(); }
     }
     if (!runtime?.m) return;

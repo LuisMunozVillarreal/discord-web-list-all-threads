@@ -53,7 +53,7 @@ test('installed extension adds navigable missing threads to the right parent wit
   const manager=await ctx.newPage();
   await manager.goto('chrome://extensions/');
   const card=manager.locator('extensions-item').filter({hasText:'Discord Web List All Threads'});
-  assert.equal(await card.evaluate(el=>el.data.version),'0.4.6');
+  assert.equal(await card.evaluate(el=>el.data.version),'0.4.7');
 });
 
 test('right-click uses the native thread menu for the clicked ID without navigating', async t => {
@@ -72,7 +72,7 @@ test('right-click uses the native thread menu for the clicked ID without navigat
     const runtime=id=>({442433:{L3:open},477900:{jsx:(type,props)=>type(props)},
       949488:loaded.join() === '12,34' ? {default:ThreadMenu} : null})[id];
     runtime.e=async id=>loaded.push(id);
-    runtime.m={910839:function(e,t,n){switch(e.type){case t.PRIVATE_THREAD:return open(e,async()=>{
+    runtime.m={442433:()=>{},477900:()=>{},910839:function(e,t,n){switch(e.type){case t.PRIVATE_THREAD:return open(e,async()=>{
       const menu=await Promise.all([n.e(12),n.e(34)]).then(n.bind(n,949488));return menu;
     });}},949488:()=>({navId:'thread-context'})};
     window.webpackChunkdiscord_app=[];
@@ -111,7 +111,16 @@ test('the whole added row opens thread actions instead of the channel-list menu'
     native.dataset.listItemId='channels___901';
     runtime.m={};runtime.e=async id=>{if(id===34)runtime.m[949488]=()=>({navId:'thread-context'});};
     window.webpackChunkdiscord_app=[];
-    webpackChunkdiscord_app.push=function(entry){Array.prototype.push.call(this,entry);entry[2](runtime);};
+    // Discord chains multiple runtimes. Only the app owns the menu;
+    // later loaders have JSX but cannot resolve the menu dispatcher.
+    window.wrongCalls=0;
+    function secondary(){window.wrongCalls++;throw Error('missing module');}
+    secondary.m={477900:()=>{}};secondary.e=async()=>{};
+    runtime.m[442433]=runtime.m[477900]=()=>{};
+    webpackChunkdiscord_app.push=function(entry){
+      Array.prototype.push.call(this,entry);
+      for (const load of [runtime,secondary,secondary]) entry[2](load);
+    };
   });
   const row=page.locator('.dwlat-row').filter({has:page.locator('a[href$="/903"]')});
   for (const position of [{x:4,y:6},{x:55,y:6}]) {
@@ -120,6 +129,7 @@ test('the whole added row opens thread actions instead of the channel-list menu'
     assert.deepEqual(await menu.allTextContents(),['Mark As Read / Close Thread 903']);
     await menu.evaluate(m=>m.remove());
   }
+  assert.equal(await page.evaluate(()=>window.wrongCalls),0);
   assert.equal(page.url(),route);
 });
 
