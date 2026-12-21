@@ -64,10 +64,10 @@
     const stores = sidebarStores(anchors);
     if (!stores) return result;
     const {channels, permissions} = stores;
-    // A menu can hide the whole sidebar from assistive technology without
-    // hiding its rows on screen. Do not mistake that mask for a hidden row.
-    const mask = root.closest(ariaHidden);
-    const menuMask = mask && [...document.querySelectorAll('[role="menu"]')].some(menu => visible(menu)) ? mask : null;
+    // Discord masks the whole sidebar while loading the menu, before any
+    // role="menu" exists. Only ignore that shared accessibility mask;
+    // hidden descendants and collapsed or inaccessible channels still fail.
+    const menuMask = root.closest(ariaHidden);
     for (const [parent,a] of parents) {
       if (!a) continue;
       const channel = channels.getChannel(parent);

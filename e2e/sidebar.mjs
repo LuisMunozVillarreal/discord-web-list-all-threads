@@ -53,7 +53,7 @@ test('installed extension adds navigable missing threads to the right parent wit
   const manager=await ctx.newPage();
   await manager.goto('chrome://extensions/');
   const card=manager.locator('extensions-item').filter({hasText:'Discord Web List All Threads'});
-  assert.equal(await card.evaluate(el=>el.data.version),'0.4.7');
+  assert.equal(await card.evaluate(el=>el.data.version),'0.4.8');
 });
 
 test('right-click uses the native thread menu for the clicked ID without navigating', async t => {
@@ -99,7 +99,18 @@ test('the whole added row opens thread actions instead of the channel-list menu'
   await page.evaluate(()=>{
     const show=text=>{const m=document.createElement('div'); m.role='menu';m.textContent=text;document.body.append(m);};
     list.addEventListener('contextmenu',ev=>{ev.preventDefault();show('Hide Muted Channels');});
-    const open=(ev,lazy)=>{ev.preventDefault();ev.stopPropagation();lazy().then(render=>render({}));};
+    const open=async(ev,lazy)=>{
+      ev.preventDefault();ev.stopPropagation();
+      const nav=list.closest('nav'), target=ev.target;
+      const links=[...list.querySelectorAll('.dwlat-thread')];
+      nav.setAttribute('aria-hidden','true');
+      list.setAttribute('aria-hidden','true');
+      // The client masks the sidebar before the lazy menu exists. A detached
+      // target cannot anchor the menu when its code finishes loading.
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      window.keptRows=links.every(a=>a.isConnected);
+      if (target.isConnected) (await lazy())({});
+    };
     const runtime=id=>({442433:{L3:open},477900:{jsx:(fn,props)=>fn(props)},
       949488:{default:({channel})=>show('Mark As Read / Close Thread '+channel.id)}})[id];
     // The sidebar has its own lazy import even if the quick switcher has changed.
@@ -124,10 +135,13 @@ test('the whole added row opens thread actions instead of the channel-list menu'
   });
   const row=page.locator('.dwlat-row').filter({has:page.locator('a[href$="/903"]')});
   for (const position of [{x:4,y:6},{x:55,y:6}]) {
+    await page.evaluate(()=>{delete window.keptRows;});
     await row.click({button:'right',position});
+    await page.waitForFunction(()=>window.keptRows!==undefined);
+    assert.equal(await page.evaluate(()=>window.keptRows),true,'rows detached while waiting for Discord');
     const menu=page.getByRole('menu');await menu.waitFor();
     assert.deepEqual(await menu.allTextContents(),['Mark As Read / Close Thread 903']);
-    await menu.evaluate(m=>m.remove());
+    await menu.evaluate(m=>{m.remove();list.removeAttribute('aria-hidden');list.closest('nav').removeAttribute('aria-hidden');});
   }
   assert.equal(await page.evaluate(()=>window.wrongCalls),0);
   assert.equal(page.url(),route);
