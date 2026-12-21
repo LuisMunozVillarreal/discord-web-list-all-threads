@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.8
+
+Keep the clicked thread and its neighbours mounted while Discord loads the right-click menu, including before the first menu item appears.
+
 ## 0.4.7
 
 Select the Discord runtime that owns the context menu when multiple bundles respond. This prevents Chrome's link menu from appearing instead of thread actions.
