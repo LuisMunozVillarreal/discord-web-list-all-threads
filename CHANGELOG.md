@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.9
+
+Open the native thread menu even when Discord Web Voice Messages wraps its module before it loads.
+
 ## 0.4.8
 
 Keep the clicked thread and its neighbours mounted while Discord loads the right-click menu, including before the first menu item appears.

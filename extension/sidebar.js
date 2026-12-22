@@ -172,8 +172,11 @@
     if (typeof open !== 'function' || typeof jsx !== 'function') return;
     return (event,channel) => open(event,async () => {
       if (chunks) await Promise.all(chunks.match(/\d+(?=\))/g).map(id => runtime.e(Number(id))));
-      if (!runtime.m[949488]?.toString().includes('thread-context')) return () => null;
-      const Menu = runtime(949488).default;
+      // A verified Discord import already identifies the thread menu.
+      // Other extensions can wrap its factory, hiding the original source.
+      if (typeof runtime.m[949488] !== 'function') return () => null;
+      const Menu = runtime(949488)?.default;
+      if (!Menu) return () => null;
       return props => jsx(Menu,{...props,channel});
     });
   }
