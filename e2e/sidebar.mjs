@@ -53,7 +53,7 @@ test('installed extension adds navigable missing threads to the right parent wit
   const manager=await ctx.newPage();
   await manager.goto('chrome://extensions/');
   const card=manager.locator('extensions-item').filter({hasText:'Discord Web List All Threads'});
-  assert.equal(await card.evaluate(el=>el.data.version),'0.4.8');
+  assert.equal(await card.evaluate(el=>el.data.version),'0.4.9');
 });
 
 test('right-click uses the native thread menu for the clicked ID without navigating', async t => {
@@ -120,7 +120,12 @@ test('the whole added row opens thread actions instead of the channel-list menu'
       return props=>menu.default({...props,channel:records[456][0]});
     })};
     native.dataset.listItemId='channels___901';
-    runtime.m={};runtime.e=async id=>{if(id===34)runtime.m[949488]=()=>({navId:'thread-context'});};
+    // A co-installed extension may wrap chunk factories without changing
+    // the module they export. The wrapper source has no thread-context ID.
+    const wrapFactory=factory=>function(module,exports,require){return factory.call(this,module,exports,require);};
+    runtime.m={};runtime.e=async id=>{
+      if(id===34)runtime.m[949488]=wrapFactory(()=>({navId:'thread-context'}));
+    };
     window.webpackChunkdiscord_app=[];
     // Discord chains multiple runtimes. Only the app owns the menu;
     // later loaders have JSX but cannot resolve the menu dispatcher.
