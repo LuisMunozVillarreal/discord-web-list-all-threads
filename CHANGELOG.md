@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.9
+
+Open the native thread menu even when Discord Web Voice Messages wraps its module before it loads.
+
+## 0.4.8
+
+Keep the clicked thread and its neighbours mounted while Discord loads the right-click menu, including before the first menu item appears.
+
+## 0.4.7
+
+Select the Discord runtime that owns the context menu when multiple bundles respond. This prevents Chrome's link menu from appearing instead of thread actions.
+
+## 0.4.6
+
+Handle right-clicks across the whole added row, including the indentation. Use the sidebar's thread menu loader when available and stop the channel-list menu from taking over.
+
+## 0.4.5
+
+Right-click an added thread to open Discord's native thread menu for that thread without navigating.
+
 ## 0.4.4
 
 Keep added thread links in place when a context menu hides the sidebar from assistive technology. Archived threads and threads that lose view permission still disappear while the menu is open.
